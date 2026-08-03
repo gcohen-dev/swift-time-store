@@ -12,11 +12,11 @@ final class PassthroughWindow: UIWindow {
 }
 
 @MainActor
-final class TimeTravelWindowInstaller<State> {
+final class TimeTravelWindowInstaller<RootState> {
   private var window: PassthroughWindow?
 
   func install(
-    recorder: TimeTravelRecorder<State>,
+    recorder: TimeTravelRecorder<RootState>,
     onScrub: @escaping (Int) -> Void,
     onResumeLive: @escaping () -> Void
   ) {
@@ -43,11 +43,11 @@ final class TimeTravelWindowInstaller<State> {
   }
 }
 
-private struct TimeTravelInstallModifier<State>: ViewModifier {
-  let recorder: TimeTravelRecorder<State>
+private struct TimeTravelInstallModifier<RootState>: ViewModifier {
+  let recorder: TimeTravelRecorder<RootState>
   let onScrub: (Int) -> Void
   let onResumeLive: () -> Void
-  @State private var installer = TimeTravelWindowInstaller<State>()
+  @State private var installer = TimeTravelWindowInstaller<RootState>()
 
   func body(content: Content) -> some View {
     content.onAppear {
@@ -57,8 +57,8 @@ private struct TimeTravelInstallModifier<State>: ViewModifier {
 }
 
 extension View {
-  public func timeTravel<State>(
-    recorder: TimeTravelRecorder<State>,
+  public func timeTravel<RootState>(
+    recorder: TimeTravelRecorder<RootState>,
     onScrub: @escaping (Int) -> Void,
     onResumeLive: @escaping () -> Void
   ) -> some View {
