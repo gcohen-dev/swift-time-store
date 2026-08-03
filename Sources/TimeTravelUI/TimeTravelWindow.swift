@@ -20,11 +20,20 @@ final class TimeTravelWindowInstaller<RootState> {
     onScrub: @escaping (Int) -> Void,
     onResumeLive: @escaping () -> Void
   ) {
-    guard window == nil,
-          let scene = UIApplication.shared.connectedScenes
-            .compactMap({ $0 as? UIWindowScene })
-            .first(where: { $0.activationState == .foregroundActive })
-    else { return }
+    guard window == nil else { return }
+    guard let scene = UIApplication.shared.connectedScenes
+      .compactMap({ $0 as? UIWindowScene })
+      .first(where: { $0.activationState != .background })
+    else {
+      // At the time `onAppear` fires for the root view, the scene has often not yet
+      // finished transitioning to `.foregroundActive` (it may still be `.foregroundInactive`
+      // or briefly have no connected scenes at all). Retry shortly instead of silently
+      // dropping the overlay.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+        self?.install(recorder: recorder, onScrub: onScrub, onResumeLive: onResumeLive)
+      }
+      return
+    }
 
     let root = UIHostingController(
       rootView: VStack {
