@@ -16,6 +16,11 @@ public struct TimeTravelFeature<Base: Reducer>: Reducer {
     self.base = base()
   }
 
+  /// - Important: This reducer must be run on the main actor. It reaches the
+  ///   `@MainActor` `TimeTravelRecorder` via `MainActor.assumeIsolated`, which
+  ///   traps if invoked off the main actor. TCA's `Store`/`TestStore` process
+  ///   actions on the main actor, so this holds for a normal root store; do not
+  ///   call `reduce(into:action:)` directly from a non-main-actor context.
   public func reduce(into state: inout State, action: Action) -> Effect<Action> {
     switch action {
     case let .app(appAction):
