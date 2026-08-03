@@ -25,4 +25,26 @@ import Testing
     await store.send(.app(.increment)) { $0.count = 2 }
     #expect(recorder.snapshots.map(\.state.count) == [1, 2])
   }
+
+  @Test func scrubRestoresStateAndFreezes() async {
+    let recorder = TimeTravelRecorder<Counter.State>()
+    let store = TestStore(initialState: Counter.State()) {
+      TimeTravelFeature<Counter>(recorder: recorder) { Counter() }
+    }
+    await store.send(.app(.increment)) { $0.count = 1 }
+    await store.send(.app(.increment)) { $0.count = 2 }
+
+    // Scrub back to index 0 (count == 1).
+    await store.send(.timeTravel(to: 0)) { $0.count = 1 }
+    #expect(recorder.isTimeTraveling)
+    #expect(recorder.selectedIndex == 0)
+
+    // Frozen: app actions are dropped, no state change, nothing recorded.
+    await store.send(.app(.increment))
+    #expect(recorder.snapshots.count == 2)
+
+    // Resume live returns to latest snapshot (count == 2).
+    await store.send(.resumeLive) { $0.count = 2 }
+    #expect(!recorder.isTimeTraveling)
+  }
 }
