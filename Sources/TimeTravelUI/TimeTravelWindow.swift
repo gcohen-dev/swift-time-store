@@ -27,6 +27,10 @@ final class PassthroughWindow: UIWindow {
     else { return nil }
     return hit.isDescendant(of: content) ? hit : nil
   }
+
+  // The slider has no text input, so it should never take keyboard/status-bar/
+  // first-responder control away from the app's main window.
+  override var canBecomeKey: Bool { false }
 }
 
 /// Transparent, full-screen controller that pins its SwiftUI content to the
@@ -75,17 +79,26 @@ final class TimeTravelWindowInstaller<RootState> {
     onScrub: @escaping (Int) -> Void,
     onResumeLive: @escaping () -> Void
   ) {
-    guard window == nil else { return }
-    guard let scene = UIApplication.shared.connectedScenes
-      .compactMap({ $0 as? UIWindowScene })
-      .first(where: { $0.activationState != .background })
-    else {
+    // The overlay is a debug-only tool; make installation a no-op in release
+    // builds so it can never ship regardless of which app target consumes it.
+    #if DEBUG
+    guard let scene = Self.activeScene() else {
       // At the time `onAppear` fires for the root view, the scene has often not yet
       // finished transitioning to `.foregroundActive` (it may still be `.foregroundInactive`
       // or briefly have no connected scenes at all). Retry shortly instead of silently
       // dropping the overlay.
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
         self?.install(recorder: recorder, onScrub: onScrub, onResumeLive: onResumeLive)
+      }
+      return
+    }
+
+    if let window {
+      // Reattach to a new scene if the window's own scene went away, e.g. after
+      // an iPad multi-window scene change. Leaves `isHidden` untouched so the
+      // toggle state chosen via the 't' shortcut survives the reattach.
+      if window.windowScene == nil {
+        window.windowScene = scene
       }
       return
     }
@@ -98,11 +111,34 @@ final class TimeTravelWindowInstaller<RootState> {
     )
 
     let window = PassthroughWindow(windowScene: scene)
-    window.windowLevel = .alert + 1
+    // Sit just below system alerts (rather than above) so alert dialogs and
+    // text-selection callout menus are never covered by the slider.
+    window.windowLevel = .alert - 1
     window.rootViewController = controller
-    window.isHidden = false
+    // Hidden by default; toggled on with the 't' shortcut below, mirroring
+    // FLEX's default-hidden explorer window.
+    window.isHidden = true
     self.window = window
+
+    #if targetEnvironment(simulator)
+    TimeTravelKeyboardShortcutManager.shared.register(key: "t") { [weak self] in
+      self?.toggleVisibility()
+    }
+    #endif
+    #endif
   }
+
+  private func toggleVisibility() {
+    window?.isHidden.toggle()
+  }
+
+  #if DEBUG
+  private static func activeScene() -> UIWindowScene? {
+    UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .first { $0.activationState != .background }
+  }
+  #endif
 }
 
 private struct TimeTravelInstallModifier<RootState>: ViewModifier {
