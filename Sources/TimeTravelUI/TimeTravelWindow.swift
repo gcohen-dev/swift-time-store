@@ -3,11 +3,66 @@ import SwiftUI
 import UIKit
 import TimeTravelCore
 
+/// A controller whose hosted content occupies only part of the screen, so the
+/// window can pass through touches that miss it.
+@MainActor
+protocol PassthroughContentProviding: AnyObject {
+  var passthroughContentView: UIView { get }
+}
+
+/// A window that lets touches fall through to the app below, EXCEPT where they
+/// land inside its hosted content (the time-travel bar).
+///
+/// This intentionally does not compare the hit view against
+/// `rootViewController?.view`: with a full-screen SwiftUI host, a touch on an
+/// actual control can resolve to the host view itself, which that comparison
+/// would wrongly treat as empty background and swallow. Instead we capture a
+/// touch only when it lands inside the content subtree, which does not depend
+/// on whether SwiftUI renders the control as a distinct subview.
 final class PassthroughWindow: UIWindow {
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
     guard let hit = super.hitTest(point, with: event) else { return nil }
-    // Only capture touches that land on actual content, not the transparent host.
-    return hit == rootViewController?.view ? nil : hit
+    guard let content = (rootViewController as? PassthroughContentProviding)?
+      .passthroughContentView
+    else { return nil }
+    return hit.isDescendant(of: content) ? hit : nil
+  }
+}
+
+/// Transparent, full-screen controller that pins its SwiftUI content to the
+/// bottom safe area. Only the content's own frame is interactive.
+final class PassthroughHostingController<Content: View>: UIViewController,
+  PassthroughContentProviding
+{
+  private let host: UIHostingController<Content>
+  var passthroughContentView: UIView { host.view }
+
+  init(rootView: Content) {
+    self.host = UIHostingController(rootView: rootView)
+    super.init(nibName: nil, bundle: nil)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+  override func loadView() {
+    let view = UIView()
+    view.backgroundColor = .clear
+    self.view = view
+  }
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    addChild(host)
+    host.view.backgroundColor = .clear
+    host.view.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(host.view)
+    NSLayoutConstraint.activate([
+      host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      host.view.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+    ])
+    host.didMove(toParent: self)
   }
 }
 
@@ -35,18 +90,16 @@ final class TimeTravelWindowInstaller<RootState> {
       return
     }
 
-    let root = UIHostingController(
-      rootView: VStack {
-        Spacer()
-        TimeTravelSlider(recorder: recorder, onScrub: onScrub, onResumeLive: onResumeLive)
-          .padding(.bottom, 24)
-      }
+    let controller = PassthroughHostingController(
+      rootView: TimeTravelSlider(
+        recorder: recorder, onScrub: onScrub, onResumeLive: onResumeLive
+      )
+      .padding(.bottom, 8)
     )
-    root.view.backgroundColor = .clear
 
     let window = PassthroughWindow(windowScene: scene)
     window.windowLevel = .alert + 1
-    window.rootViewController = root
+    window.rootViewController = controller
     window.isHidden = false
     self.window = window
   }

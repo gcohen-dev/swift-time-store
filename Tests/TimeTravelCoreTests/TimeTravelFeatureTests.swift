@@ -47,4 +47,24 @@ import Testing
     await store.send(.resumeLive) { $0.count = 2 }
     #expect(!recorder.isTimeTraveling)
   }
+
+  // Regression: a wholesale time-travel restore must bump the observable
+  // identity (`_$id`), otherwise `Store` de-duplicates the change on `_$id` and
+  // observing SwiftUI views never re-render (the counter would appear frozen).
+  @Test func timeTravelRefreshesObservationIdentity() async {
+    let recorder = TimeTravelRecorder<Counter.State>()
+    let store = TestStore(initialState: Counter.State()) {
+      TimeTravelFeature<Counter>(recorder: recorder) { Counter() }
+    }
+    await store.send(.app(.increment)) { $0.count = 1 }
+    await store.send(.app(.increment)) { $0.count = 2 }
+
+    let idBeforeScrub = store.state._$id
+    await store.send(.timeTravel(to: 0)) { $0.count = 1 }
+    #expect(store.state._$id != idBeforeScrub)
+
+    let idBeforeResume = store.state._$id
+    await store.send(.resumeLive) { $0.count = 2 }
+    #expect(store.state._$id != idBeforeResume)
+  }
 }

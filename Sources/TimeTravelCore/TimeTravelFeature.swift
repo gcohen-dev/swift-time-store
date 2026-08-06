@@ -48,6 +48,7 @@ public struct TimeTravelFeature<Base: Reducer>: Reducer {
       }
       if let restoredState {
         state = restoredState
+        Self.refreshObservationIdentity(&state)
       }
       return .none
 
@@ -63,6 +64,7 @@ public struct TimeTravelFeature<Base: Reducer>: Reducer {
       }
       if let restoredState {
         state = restoredState
+        Self.refreshObservationIdentity(&state)
       }
       return .none
     }
@@ -72,5 +74,20 @@ public struct TimeTravelFeature<Base: Reducer>: Reducer {
     var out = ""
     customDump(action, to: &out)
     return out
+  }
+
+  /// Bumps the observable identity of `state` (when it is `@ObservableState`) so
+  /// the store notifies SwiftUI after a wholesale time-travel restore.
+  ///
+  /// `Store` de-duplicates its view-notification publisher on the state's `_$id`
+  /// (`Store.swift`: `core.didSet` → `map(_$id)` → `removeDuplicates`). A restored
+  /// snapshot is a value copy that carries the *same* `_$id`, so without this the
+  /// update is swallowed and observing views never re-render. `_$willModify()` is
+  /// the same mechanism `@ObservableState`'s macro uses when replacing a nested
+  /// observable value. No-ops for non-observable state.
+  static func refreshObservationIdentity(_ state: inout State) {
+    guard var observable = state as? any ObservableState else { return }
+    observable._$willModify()
+    if let refreshed = observable as? State { state = refreshed }
   }
 }
