@@ -2,5 +2,6 @@
 .build/
 .swiftpm/
 Package.resolved
+*.o
 *.xcuserdatadata
 xcuserdata/
