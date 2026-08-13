@@ -45,6 +45,7 @@ public struct CounterView: View {
         Button { store.send(.incrementTapped) } label: {
           Image(systemName: "plus.circle.fill")
         }
+        .accessibilityIdentifier("IncrementButton")
       }
       .font(.system(size: 44))
     }

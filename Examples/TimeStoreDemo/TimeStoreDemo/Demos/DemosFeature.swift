@@ -61,6 +61,7 @@ public struct DemosView: View {
           Button { store.send(.counterButtonTapped) } label: {
             row(title: "Counter", subtitle: "The classic increment/decrement", systemImage: "plusminus.circle")
           }
+          .accessibilityIdentifier("CounterDemoRow")
           Button { store.send(.todosButtonTapped) } label: {
             row(title: "Todos", subtitle: "A full todo list with editable detail", systemImage: "checklist")
           }

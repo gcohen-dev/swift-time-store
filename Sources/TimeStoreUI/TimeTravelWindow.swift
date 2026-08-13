@@ -211,6 +211,12 @@ final class TimeTravelWindowInstaller<RootState> {
     // Hidden by default; toggled on with the 't' shortcut below, mirroring
     // FLEX's default-hidden explorer window.
     window.isHidden = true
+    // UI tests drive the real touch/accessibility pipeline and cannot rely on
+    // the simulator's hardware-keyboard 't' shortcut to reveal the overlay, so
+    // honour a launch argument that starts it visible instead.
+    if ProcessInfo.processInfo.arguments.contains("-TimeStoreShowOverlay") {
+      window.isHidden = false
+    }
     self.window = window
     self.recorder = recorder
     self.onResumeLive = onResumeLive

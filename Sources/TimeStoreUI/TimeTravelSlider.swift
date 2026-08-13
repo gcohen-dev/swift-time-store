@@ -99,6 +99,7 @@ private struct DockedCapsule<State>: View {
       .shadow(color: .black.opacity(0.18), radius: 10, x: -4, y: 4)
     }
     .buttonStyle(.plain)
+    .accessibilityIdentifier("TimeStoreCapsule")
   }
 }
 
@@ -186,6 +187,7 @@ private struct ExpandedInspector<State>: View {
             step: 1
           )
           .tint(recorder.isTimeTraveling ? .orange : .accentColor)
+          .accessibilityIdentifier("TimeStoreScrubber")
 
           Button {
             recorder.isDiffExpanded.toggle()
