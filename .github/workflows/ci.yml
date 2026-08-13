@@ -15,16 +15,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode 26.6
+      - name: Select Xcode 26.6 (falls back to the newest available)
         # Package.swift is swift-tools-version 6.1 (needs a Swift 6.1+
         # toolchain), and the Examples project uses objectVersion 77 and
         # SWIFT_DEFAULT_ACTOR_ISOLATION — both need a recent Xcode. This
-        # package was developed on Xcode 26.6; pin to it explicitly instead of
-        # trusting the runner's default selection, which can lag behind. If
-        # this Xcode version isn't on the runner image, this step fails
-        # immediately with a clear "invalid developer dir" error rather than a
-        # confusing downstream build failure.
-        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+        # package was developed on Xcode 26.6, so prefer it — but a hardcoded
+        # exact path with no fallback would fail all six jobs identically and
+        # opaquely if a runner image doesn't have that exact version. This
+        # script falls back to the newest Xcode actually installed and logs
+        # which one it picked, so a version mismatch shows up as a legible
+        # "here's what we used" line (and, if that toolchain is too old, a
+        # real tools-version diagnostic) instead of a bare path-not-found error.
+        run: bash .github/scripts/select-xcode.sh 26.6
 
       - name: Resolve SwiftPM dependencies (retried; known-flaky on cold cache)
         run: bash .github/scripts/retry.sh swift package resolve
@@ -81,8 +83,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode 26.6
-        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - name: Select Xcode 26.6 (falls back to the newest available)
+        run: bash .github/scripts/select-xcode.sh 26.6
 
       - name: Resolve SwiftPM dependencies (retried; known-flaky on cold cache)
         run: bash .github/scripts/retry.sh swift package resolve
@@ -158,8 +160,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode 26.6
-        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - name: Select Xcode 26.6 (falls back to the newest available)
+        run: bash .github/scripts/select-xcode.sh 26.6
 
       - name: Pin TCA to ${{ matrix.tca }} (resolution retried; known-flaky on cold cache)
         run: |
@@ -211,8 +213,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode 26.6
-        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - name: Select Xcode 26.6 (falls back to the newest available)
+        run: bash .github/scripts/select-xcode.sh 26.6
 
       - name: Resolve Xcode package dependencies for the Examples project (retried; known-flaky on cold cache)
         run: bash .github/scripts/retry.sh xcodebuild -resolvePackageDependencies -project Examples/TimeStoreDemo/TimeStoreDemo.xcodeproj -scheme TimeStoreDemo -skipMacroValidation
@@ -240,9 +242,20 @@ jobs:
         # A test whose element query silently stops matching, or a suite that
         # stops being compiled/run, reports success ($? == 0) while testing
         # nothing. Fail explicitly if the run did not execute exactly 3 cases.
+        #
+        # Xcode 26's xcodebuild test reporter no longer prints the legacy
+        # "Executed N tests..." summary line, so that string can never appear
+        # here even on a fully passing run — count the per-case "passed"
+        # lines instead, and also require the terminal "TEST SUCCEEDED"
+        # marker.
         run: |
-          if ! grep -q "Executed 3 tests, with 0 failures (0 unexpected)" ui-test.log; then
-            echo "::error::Expected exactly 3 executed OverlayInteractionTests cases; did not find that count in the test output. A green exit status alone does not prove the suite ran."
+          count=$(grep -cE "Test case 'OverlayInteractionTests\.[a-zA-Z]+\(\)' passed" ui-test.log)
+          if [ "$count" -ne 3 ]; then
+            echo "::error::Expected 3 passed OverlayInteractionTests cases, found ${count}. A green exit status alone does not prove the suite ran."
+            exit 1
+          fi
+          if ! grep -q "\*\* TEST SUCCEEDED \*\*" ui-test.log; then
+            echo "::error::Expected a '** TEST SUCCEEDED **' marker in the test output; did not find one."
             exit 1
           fi
 
@@ -252,8 +265,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode 26.6
-        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - name: Select Xcode 26.6 (falls back to the newest available)
+        run: bash .github/scripts/select-xcode.sh 26.6
 
       - name: Resolve SwiftPM dependencies (retried; known-flaky on cold cache)
         run: bash .github/scripts/retry.sh swift package resolve
