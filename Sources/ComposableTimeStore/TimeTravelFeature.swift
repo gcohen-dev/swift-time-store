@@ -22,6 +22,17 @@ public struct TimeTravelFeature<Base: TimeTravelBaseReducer>: Reducer {
   ///   traps if invoked off the main actor. TCA's `Store`/`TestStore` process
   ///   actions on the main actor, so this holds for a normal root store; do not
   ///   call `reduce(into:action:)` directly from a non-main-actor context.
+  ///
+  /// - Note: The base reducer is run via `_reduce(into:action:)`, not
+  ///   `reduce(into:action:)`. TCA 1.25.0 deprecated the latter ("Don't invoke a
+  ///   reducer directly") and introduced `_reduce` as the entry point its own
+  ///   composing reducers — `Reduce`, `Scope`, `ifLet`, `forEach` — use to run a
+  ///   child. This reducer is a wrapper in exactly that sense, so `_reduce` is
+  ///   the correct call and the only form that compiles without a deprecation
+  ///   warning. `_reduce` is underscore-prefixed and carries no source-stability
+  ///   promise, which is why `Package.swift` pins a TCA floor of 1.25.0 (the
+  ///   release that introduced it) and why CI's non-blocking `tca-compatibility`
+  ///   leg against TCA `main` watches for it changing upstream.
   public func reduce(into state: inout State, action: Action) -> Effect<Action> {
     #if DEBUG
       switch action {
@@ -31,7 +42,7 @@ public struct TimeTravelFeature<Base: TimeTravelBaseReducer>: Reducer {
         if MainActor.assumeIsolated({ recorder.isTimeTraveling }) {
           return .none
         }
-        let effect = base.reduce(into: &state, action: appAction)
+        let effect = base._reduce(into: &state, action: appAction)
         let label = Self.label(for: appAction)
         nonisolated(unsafe) let snapshot = state
         MainActor.assumeIsolated {
@@ -76,7 +87,7 @@ public struct TimeTravelFeature<Base: TimeTravelBaseReducer>: Reducer {
       // actions are inert.
       switch action {
       case let .app(appAction):
-        return base.reduce(into: &state, action: appAction).map(Action.app)
+        return base._reduce(into: &state, action: appAction).map(Action.app)
       case .timeTravel, .resumeLive:
         return .none
       }

@@ -60,6 +60,8 @@ Recording and the overlay are compiled out in release builds: the wrapper reduce
 
 iOS 17+ and macOS 14+. The overlay is UIKit-based and iOS-only; on macOS the recorder, diffing, and export work, and the overlay entry points are marked unavailable with a message pointing at them.
 
+`ComposableTimeStore` requires Composable Architecture 1.25.0 or later, the release that introduced `Reducer._reduce(into:action:)` — the entry point TCA's own composing reducers use to run a child, and the only form that runs your reducer without a deprecation warning. `TimeStoreCore` and `TimeStoreUI` have no TCA dependency at all.
+
 ## Documentation
 
 Full guides are available via DocC: `swift package generate-documentation --target ComposableTimeStore`. See "Getting started", "How it works", "Using it without TCA", and "Release builds".
