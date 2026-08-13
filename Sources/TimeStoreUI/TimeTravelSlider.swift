@@ -5,7 +5,7 @@ import TimeStoreCore
 
 /// The time-travel overlay content: a capsule docked to the right edge that
 /// expands into a floating inspector card (scrubber + status + state diff).
-public struct TimeTravelSlider<State>: View {
+struct TimeTravelSlider<State>: View {
   @Bindable var recorder: TimeTravelRecorder<State>
   let onScrub: (Int) -> Void
   let onResumeLive: () -> Void
@@ -15,7 +15,7 @@ public struct TimeTravelSlider<State>: View {
   @SwiftUI.State private var idleTask: Task<Void, Never>?
   private let idleThreshold: Duration = .seconds(4)
 
-  public init(
+  init(
     recorder: TimeTravelRecorder<State>,
     onScrub: @escaping (Int) -> Void,
     onResumeLive: @escaping () -> Void
@@ -25,7 +25,7 @@ public struct TimeTravelSlider<State>: View {
     self.onResumeLive = onResumeLive
   }
 
-  public var body: some View {
+  var body: some View {
     // NB: no scale/move transition here — a geometry-transforming transition
     // makes the hosting controller's intrinsic-size measurement latch onto a
     // shrunken size, so the wide card overflows the screen after expanding.
