@@ -273,3 +273,26 @@ extension View {
   }
 }
 #endif
+
+#if !canImport(UIKit) && os(macOS)
+  import SwiftUI
+  import TimeStoreCore
+
+  extension View {
+    /// The time-travel overlay is implemented with UIKit (`UIWindow` passthrough
+    /// hit-testing, `UIHostingController` intrinsic sizing, and a
+    /// `UIPanGestureRecognizer`), so it is iOS-only for now. The recording and
+    /// export layers in `TimeStoreCore` do work on macOS.
+    @available(
+      macOS, unavailable,
+      message: "The time-travel overlay is iOS-only. Use TimeTravelRecorder and exportText() directly on macOS."
+    )
+    public func timeTravel<RootState>(
+      recorder: TimeTravelRecorder<RootState>,
+      onScrub: @escaping (Int) -> Void,
+      onResumeLive: @escaping () -> Void
+    ) -> some View {
+      self
+    }
+  }
+#endif

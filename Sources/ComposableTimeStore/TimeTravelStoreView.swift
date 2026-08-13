@@ -43,3 +43,23 @@ extension View {
   }
 }
 #endif
+
+#if !canImport(UIKit) && os(macOS)
+  import ComposableArchitecture
+  import SwiftUI
+
+  extension View {
+    /// See the note on the recorder-based overload: the overlay is UIKit-based
+    /// and iOS-only. `TimeStore` itself works on macOS — it records and restores;
+    /// only the on-screen inspector is unavailable.
+    @available(
+      macOS, unavailable,
+      message: "The time-travel overlay is iOS-only. Use TimeTravelRecorder and exportText() directly on macOS."
+    )
+    public func timeTravel<Base: Reducer>(
+      _ store: Store<Base.State, TimeTravelAction<Base>>
+    ) -> some View {
+      self
+    }
+  }
+#endif
