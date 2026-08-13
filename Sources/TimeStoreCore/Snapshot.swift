@@ -1,10 +1,18 @@
 public struct Snapshot<State> {
-  let index: Int
-  // `package`: read cross-target by `TimeStoreUI` (label preview in the slider).
-  package let label: String
-  // `package`: read cross-target by `ComposableTimeStore` (state restore on scrub/resume).
-  package let state: State
+  /// The absolute step number assigned at recording time. Stable across the
+  /// ring buffer trimming older entries, unlike this snapshot's position in
+  /// `TimeTravelRecorder.snapshots` (which shifts once `maxCount` is exceeded).
+  public let index: Int
+  /// A public `.timeTravel(recorder:onScrub:onResumeLive:)` consumer restores
+  /// state itself from `onScrub`'s index into `recorder.snapshots`, so this
+  /// must be readable outside the package — there is no other way to
+  /// implement that callback.
+  public let label: String
+  public let state: State
 
+  // Only `TimeTravelRecorder.record(label:state:)` may mint a `Snapshot`, so
+  // the `index` invariant (monotonic, assigned once, never reused) can't be
+  // violated from outside the package.
   init(index: Int, label: String, state: State) {
     self.index = index
     self.label = label
