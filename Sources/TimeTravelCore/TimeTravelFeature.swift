@@ -86,8 +86,14 @@ public struct TimeTravelFeature<Base: Reducer>: Reducer {
   /// the same mechanism `@ObservableState`'s macro uses when replacing a nested
   /// observable value. No-ops for non-observable state.
   static func refreshObservationIdentity(_ state: inout State) {
-    guard var observable = state as? any ObservableState else { return }
-    observable._$willModify()
-    if let refreshed = observable as? State { state = refreshed }
+    // Prefer a deep refresh when the state opts in (handles nested/pushed child
+    // screens); otherwise fall back to a shallow, root-only identity bump.
+    if var refreshable = state as? any TimeTravelIdentityRefreshing {
+      refreshable.refreshTimeTravelIdentity()
+      if let refreshed = refreshable as? State { state = refreshed }
+    } else if var observable = state as? any ObservableState {
+      observable._$willModify()
+      if let refreshed = observable as? State { state = refreshed }
+    }
   }
 }
