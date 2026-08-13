@@ -4,6 +4,12 @@ import TimeStoreCore
 
 @testable import ComposableTimeStore
 
+// `recorder.diff(at:)` is only ever populated by recording, which is DEBUG-only
+// (see TimeTravelFeature.swift). Every assertion below depends on that, and
+// this file also references `Counter`, which is itself gated in
+// TimeTravelFeatureTests.swift — so the whole suite is gated to match.
+#if DEBUG
+
 @MainActor
 @Suite struct SnapshotDiffTests {
   @Test func firstSnapshotHasNoPriorToDiff() async {
@@ -38,3 +44,5 @@ import TimeStoreCore
     #expect(recorder.diff(at: 5) == nil)
   }
 }
+
+#endif

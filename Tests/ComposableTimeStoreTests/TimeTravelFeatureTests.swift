@@ -3,6 +3,12 @@ import Testing
 import TimeStoreCore
 @testable import ComposableTimeStore
 
+// This entire suite asserts recording/scrubbing behavior that only exists in
+// DEBUG (see TimeTravelFeature.swift's `#if DEBUG` gating). None of it is
+// meaningful in release, so the whole file is gated rather than leaving
+// assertions that fail an unfiltered `swift test -c release`.
+#if DEBUG
+
 @Reducer struct Counter {
   @ObservableState struct State: Equatable { var count = 0 }
   enum Action { case increment }
@@ -69,3 +75,5 @@ import TimeStoreCore
     #expect(store.state._$id != idBeforeResume)
   }
 }
+
+#endif
