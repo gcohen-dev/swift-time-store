@@ -18,8 +18,8 @@ extension View {
   public func timeTravel<Base: Reducer>(
     _ store: Store<Base.State, TimeTravelAction<Base>>
   ) -> some View {
-    let recorder = store.timeTravelRecorderBox as? TimeTravelRecorder<Base.State>
     #if DEBUG
+      let recorder = store.timeTravelRecorderBox as? TimeTravelRecorder<Base.State>
       if recorder == nil {
         reportIssue(
           """
@@ -29,12 +29,17 @@ extension View {
           """
         )
       }
+      return self.timeTravel(
+        recorder: recorder ?? TimeTravelRecorder<Base.State>(),
+        onScrub: { store.send(.timeTravel(to: $0)) },
+        onResumeLive: { store.send(.resumeLive) }
+      )
+    #else
+      // Release: the overlay never ships, so this is a pass-through. The
+      // return type stays `some View` (never `AnyView`) so it is identical to
+      // the DEBUG signature that consumers compile against.
+      return self
     #endif
-    return self.timeTravel(
-      recorder: recorder ?? TimeTravelRecorder<Base.State>(),
-      onScrub: { store.send(.timeTravel(to: $0)) },
-      onResumeLive: { store.send(.resumeLive) }
-    )
   }
 }
 #endif

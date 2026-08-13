@@ -23,52 +23,64 @@ public struct TimeTravelFeature<Base: Reducer>: Reducer {
   ///   actions on the main actor, so this holds for a normal root store; do not
   ///   call `reduce(into:action:)` directly from a non-main-actor context.
   public func reduce(into state: inout State, action: Action) -> Effect<Action> {
-    switch action {
-    case let .app(appAction):
-      let recorder = recorder
-      // Freeze: drop live actions while time-traveling.
-      if MainActor.assumeIsolated({ recorder.isTimeTraveling }) {
+    #if DEBUG
+      switch action {
+      case let .app(appAction):
+        let recorder = recorder
+        // Freeze: drop live actions while time-traveling.
+        if MainActor.assumeIsolated({ recorder.isTimeTraveling }) {
+          return .none
+        }
+        let effect = base.reduce(into: &state, action: appAction)
+        let label = Self.label(for: appAction)
+        nonisolated(unsafe) let snapshot = state
+        MainActor.assumeIsolated {
+          recorder.record(label: label, state: snapshot)
+        }
+        return effect.map(Action.app)
+
+      case let .timeTravel(to: index):
+        let recorder = recorder
+        nonisolated(unsafe) var restoredState: State?
+        MainActor.assumeIsolated {
+          guard recorder.snapshots.indices.contains(index) else { return }
+          recorder.isTimeTraveling = true
+          recorder.selectedIndex = index
+          restoredState = recorder.snapshots[index].state
+        }
+        if let restoredState {
+          state = restoredState
+          Self.refreshObservationIdentity(&state)
+        }
+        return .none
+
+      case .resumeLive:
+        let recorder = recorder
+        nonisolated(unsafe) var restoredState: State?
+        MainActor.assumeIsolated {
+          recorder.isTimeTraveling = false
+          if let last = recorder.snapshots.last {
+            recorder.selectedIndex = recorder.snapshots.count - 1
+            restoredState = last.state
+          }
+        }
+        if let restoredState {
+          state = restoredState
+          Self.refreshObservationIdentity(&state)
+        }
         return .none
       }
-      let effect = base.reduce(into: &state, action: appAction)
-      let label = Self.label(for: appAction)
-      nonisolated(unsafe) let snapshot = state
-      MainActor.assumeIsolated {
-        recorder.record(label: label, state: snapshot)
+    #else
+      // Release: the wrapper is a pass-through. Types are unchanged so consumer
+      // code compiles identically, but no state is captured and the scrub
+      // actions are inert.
+      switch action {
+      case let .app(appAction):
+        return base.reduce(into: &state, action: appAction).map(Action.app)
+      case .timeTravel, .resumeLive:
+        return .none
       }
-      return effect.map(Action.app)
-
-    case let .timeTravel(to: index):
-      let recorder = recorder
-      nonisolated(unsafe) var restoredState: State?
-      MainActor.assumeIsolated {
-        guard recorder.snapshots.indices.contains(index) else { return }
-        recorder.isTimeTraveling = true
-        recorder.selectedIndex = index
-        restoredState = recorder.snapshots[index].state
-      }
-      if let restoredState {
-        state = restoredState
-        Self.refreshObservationIdentity(&state)
-      }
-      return .none
-
-    case .resumeLive:
-      let recorder = recorder
-      nonisolated(unsafe) var restoredState: State?
-      MainActor.assumeIsolated {
-        recorder.isTimeTraveling = false
-        if let last = recorder.snapshots.last {
-          recorder.selectedIndex = recorder.snapshots.count - 1
-          restoredState = last.state
-        }
-      }
-      if let restoredState {
-        state = restoredState
-        Self.refreshObservationIdentity(&state)
-      }
-      return .none
-    }
+    #endif
   }
 
   static func label(for action: Base.Action) -> String {
