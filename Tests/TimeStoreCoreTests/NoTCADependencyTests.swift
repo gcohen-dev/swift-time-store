@@ -6,8 +6,14 @@ import Testing
 /// data layer and the overlay without pulling in TCA and swift-syntax.
 @Suite struct NoTCADependencyTests {
   @Test func coreAndUITargetsDoNotImportComposableArchitecture() throws {
+    let files = try Self.sourceFiles(inTargets: ["TimeStoreCore", "TimeStoreUI"])
+    #expect(
+      !files.isEmpty,
+      "Found no Swift sources in TimeStoreCore/TimeStoreUI — the targets were probably renamed or moved, so this guard checked nothing."
+    )
+
     var offenders: [String] = []
-    for file in try Self.sourceFiles(inTargets: ["TimeStoreCore", "TimeStoreUI"]) {
+    for file in files {
       let source = try String(contentsOf: file, encoding: .utf8)
       if source.contains("import ComposableArchitecture") {
         offenders.append(file.lastPathComponent)
@@ -32,7 +38,7 @@ import Testing
     ) {
       let parent = root.deletingLastPathComponent()
       guard parent != root else {
-        throw PackageRootNotFound()
+        throw PackageRootNotFound(startPath: URL(fileURLWithPath: #filePath).path)
       }
       root = parent
     }
@@ -44,5 +50,11 @@ import Testing
     }
   }
 
-  private struct PackageRootNotFound: Error {}
+  private struct PackageRootNotFound: Error, CustomStringConvertible {
+    let startPath: String
+
+    var description: String {
+      "Could not find a Package.swift by walking up from \(startPath) — package root detection failed."
+    }
+  }
 }
