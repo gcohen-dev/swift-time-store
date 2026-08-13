@@ -43,8 +43,8 @@ jobs:
           # and ran: this package once shipped a broken overlay behind a green
           # suite because a check silently stopped testing anything while
           # still "passing". Assert the count, not just $?.
-          if ! grep -q "Test run with 14 tests in 6 suites passed" swift-test-debug.log; then
-            echo "::error::Expected 'Test run with 14 tests in 6 suites passed'; the debug run did not report that count. See CONTRIBUTING.md."
+          if ! grep -q "Test run with 15 tests in 7 suites passed" swift-test-debug.log; then
+            echo "::error::Expected 'Test run with 15 tests in 7 suites passed'; the debug run did not report that count. See CONTRIBUTING.md."
             exit 1
           fi
 
@@ -57,11 +57,11 @@ jobs:
             exit 1
           fi
           # TimeTravelFeatureTests and SnapshotDiffTests are #if DEBUG-gated,
-          # so release compiles out 6 of the 14 debug tests. If this creeps
-          # back up to 14, the DEBUG gate silently stopped doing its job; if
-          # it drops below 8, something else stopped compiling.
-          if ! grep -q "Test run with 8 tests in 4 suites passed" swift-test-release.log; then
-            echo "::error::Expected 'Test run with 8 tests in 4 suites passed'; the release run did not report that count."
+          # so release compiles out 6 of the 15 debug tests (2 suites, 6 tests).
+          # If this creeps back up to 15, the DEBUG gate silently stopped doing
+          # its job; if it drops below 9, something else stopped compiling.
+          if ! grep -q "Test run with 9 tests in 5 suites passed" swift-test-release.log; then
+            echo "::error::Expected 'Test run with 9 tests in 5 suites passed'; the release run did not report that count."
             exit 1
           fi
 
@@ -121,8 +121,8 @@ jobs:
             echo "::error::swift test (macOS) exited non-zero ($status)"
             exit 1
           fi
-          if ! grep -q "Test run with 14 tests in 6 suites passed" swift-test-macos.log; then
-            echo "::error::Expected 'Test run with 14 tests in 6 suites passed' on macOS."
+          if ! grep -q "Test run with 15 tests in 7 suites passed" swift-test-macos.log; then
+            echo "::error::Expected 'Test run with 15 tests in 7 suites passed' on macOS."
             exit 1
           fi
 
@@ -162,7 +162,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tca: ['1.23.2', 'latest', 'main']
+        tca: ['floor', 'latest', 'main']
     steps:
       - uses: actions/checkout@v4
 
@@ -179,9 +179,62 @@ jobs:
             latest)
               bash .github/scripts/retry.sh swift package update
               ;;
-            *)
-              sed -i '' 's/from: "1.23.2"/exact: "${{ matrix.tca }}"/' Package.swift
+            floor)
+              # Derive the floor from Package.swift rather than naming it here.
+              # This used to be `sed 's/from: "1.23.2"/.../'` with the version
+              # hardcoded in the matrix. When the floor moved, the pattern would
+              # match nothing, Package.swift would be left untouched, resolution
+              # would quietly pick *latest*, the test-count assertion below would
+              # still hold, and the leg would pass — a vacuous pass inside the
+              # job whose entire purpose is to prevent vacuous passes.
+              #
+              # Three assertions replace it: that a floor was found, that the
+              # substitution actually landed, and that resolution actually
+              # produced that exact version.
+              # Scoped to TCA's own `.package(...)` entry: the third rule stops
+              # at the entry's closing paren so a missing `from:` yields an
+              # empty result (caught below) rather than silently picking up the
+              # *next* dependency's version. Handles both the multi-line and
+              # single-line `.package(url:from:)` spellings.
+              floor=$(awk '
+                /url:.*swift-composable-architecture/ { found = 1 }
+                found && match($0, /from: "[^"]+"/) {
+                  print substr($0, RSTART + 7, RLENGTH - 8); exit
+                }
+                found && /^[[:space:]]*\)/ { exit }
+              ' Package.swift)
+              if [ -z "$floor" ]; then
+                echo "::error::Could not derive the TCA version floor from Package.swift. If the dependency's formatting changed, update this step."
+                exit 1
+              fi
+              echo "Derived TCA floor from Package.swift: $floor"
+
+              sed -i '' "s/from: \"$floor\"/exact: \"$floor\"/" Package.swift
+              if ! grep -q "exact: \"$floor\"" Package.swift; then
+                echo "::error::Failed to pin TCA to the derived floor ($floor); Package.swift was not modified."
+                exit 1
+              fi
+
               bash .github/scripts/retry.sh swift package resolve
+
+              resolved=$(awk '
+                /"identity" *: *"swift-composable-architecture"/ { found = 1 }
+                found && match($0, /"version" *: *"[^"]+"/) {
+                  field = substr($0, RSTART, RLENGTH)
+                  match(field, /"[^"]+"$/)
+                  print substr(field, RSTART + 1, RLENGTH - 2)
+                  exit
+                }
+              ' Package.resolved)
+              if [ "$resolved" != "$floor" ]; then
+                echo "::error::Expected TCA to resolve to the declared floor ($floor) but got '$resolved'; this leg is not testing the floor."
+                exit 1
+              fi
+              echo "TCA resolved to $resolved, matching the declared floor."
+              ;;
+            *)
+              echo "::error::Unhandled matrix value '${{ matrix.tca }}'."
+              exit 1
               ;;
           esac
 
@@ -193,8 +246,8 @@ jobs:
             echo "::error::swift test exited non-zero ($status) against TCA ${{ matrix.tca }}"
             exit 1
           fi
-          if ! grep -q "Test run with 14 tests in 6 suites passed" swift-test-tca.log; then
-            echo "::error::Expected 'Test run with 14 tests in 6 suites passed' against TCA ${{ matrix.tca }}."
+          if ! grep -q "Test run with 15 tests in 7 suites passed" swift-test-tca.log; then
+            echo "::error::Expected 'Test run with 15 tests in 7 suites passed' against TCA ${{ matrix.tca }}."
             exit 1
           fi
 
@@ -214,7 +267,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   ui-tests:
-    name: Overlay UI tests
+    name: Examples tests (unit + overlay UI)
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -224,6 +277,48 @@ jobs:
 
       - name: Resolve Xcode package dependencies for the Examples project (retried; known-flaky on cold cache)
         run: bash .github/scripts/retry.sh xcodebuild -resolvePackageDependencies -project Examples/TimeStoreDemo/TimeStoreDemo.xcodeproj -scheme TimeStoreDemo -skipMacroValidation
+
+      - name: Run Examples unit tests
+        # The shared TimeStoreDemo scheme covers both test targets, but this job
+        # only ever ran -only-testing:TimeStoreDemoUITests, so the four
+        # TodosFeatureTests cases never ran in CI at all — including
+        # staleSearchResponseOverwritesNewerOne, which is what pins the demo's
+        # deliberately planted out-of-order-search bug in place. If that bug is
+        # ever accidentally fixed, the demo stops demonstrating anything, and
+        # nothing in CI noticed.
+        #
+        # Kept as a separate step from the UI tests below so a unit failure
+        # doesn't get reported as a UI failure.
+        run: |
+          xcodebuild test \
+            -project Examples/TimeStoreDemo/TimeStoreDemo.xcodeproj \
+            -scheme TimeStoreDemo \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -skipMacroValidation \
+            -only-testing:TimeStoreDemoTests \
+            2>&1 | tee unit-test.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "::error::xcodebuild test (TimeStoreDemoTests) exited non-zero ($status)"
+            exit 1
+          fi
+
+      - name: Assert exactly 4 TodosFeatureTests cases executed
+        # Same reasoning as the UI assertion below: a green exit status does not
+        # prove the suite was compiled and run. Note the separator is '/', not
+        # '.': these are swift-testing @Test functions, which xcodebuild reports
+        # as "Test case 'Suite/testName()' passed", whereas the XCTest-based UI
+        # suite below is reported with a '.'.
+        run: |
+          count=$(grep -cE "Test case 'TodosFeatureTests/[a-zA-Z]+\(\)' passed" unit-test.log)
+          if [ "$count" -ne 4 ]; then
+            echo "::error::Expected 4 passed TodosFeatureTests cases, found ${count}. A green exit status alone does not prove the suite ran."
+            exit 1
+          fi
+          if ! grep -q "\*\* TEST SUCCEEDED \*\*" unit-test.log; then
+            echo "::error::Expected a '** TEST SUCCEEDED **' marker in the unit test output; did not find one."
+            exit 1
+          fi
 
       - name: Run Examples UI tests
         # The only automated coverage of UIKit gesture arbitration, which is
@@ -278,18 +373,36 @@ jobs:
         run: bash .github/scripts/retry.sh swift package resolve
 
       - name: Build documentation and verify zero warnings
+        # This used to grep the whole merged log for "warning:", which also
+        # covers SwiftPM compiling every dependency — so a single warning from
+        # TCA or swift-syntax, neither of which this package controls, failed
+        # the docs job under the message "DocC produced warnings".
+        #
+        # DocC's own diagnostics go to stdout; SwiftPM's build output goes to
+        # stderr. Keeping the streams in separate files scopes the zero-warning
+        # rule to this target's documentation. Both are printed either way, so
+        # the job log is unchanged for a human reading it.
+        #
+        # The "Finished building documentation" assertion below doubles as the
+        # guard against this becoming vacuous: it proves DocC's own output
+        # really did land in the file being grepped, so the check can't pass by
+        # grepping an empty or wrongly-targeted log.
         run: |
-          swift package generate-documentation --target ComposableTimeStore 2>&1 | tee docc.log
-          status=${PIPESTATUS[0]}
+          status=0
+          swift package generate-documentation --target ComposableTimeStore \
+            > docc-stdout.log 2> docc-stderr.log || status=$?
+          cat docc-stderr.log
+          cat docc-stdout.log
           if [ "$status" -ne 0 ]; then
             echo "::error::generate-documentation exited non-zero ($status)"
             exit 1
           fi
-          if ! grep -q "Finished building documentation for 'ComposableTimeStore'" docc.log; then
-            echo "::error::Expected 'Finished building documentation for ComposableTimeStore' in the output."
+          if ! grep -q "Finished building documentation for 'ComposableTimeStore'" docc-stdout.log; then
+            echo "::error::Expected 'Finished building documentation for ComposableTimeStore' in DocC's output. Either DocC did not run or it no longer writes its progress to stdout — in which case the warning check below is no longer scoped correctly and this step needs updating."
             exit 1
           fi
-          if grep -qi "warning:" docc.log; then
-            echo "::error::DocC produced warnings; this target is expected to build with zero warnings."
+          if grep -qi "warning:" docc-stdout.log; then
+            echo "::error::DocC produced warnings for ComposableTimeStore; this target is expected to build with zero warnings."
+            grep -i -A4 "warning:" docc-stdout.log
             exit 1
           fi

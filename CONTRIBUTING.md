@@ -7,9 +7,9 @@ swift test
 ```
 
 This runs the full suite across `TimeStoreCoreTests` and `ComposableTimeStoreTests`
-(14 tests in 6 suites). Two suites are gated behind `#if DEBUG` because they assert on
-DEBUG-only recording behavior, so a release build runs a smaller, filtered set
-(8 tests in 4 suites):
+(15 tests in 7 suites). Two suites — `TimeTravelFeatureTests` and `SnapshotDiffTests` —
+are gated behind `#if DEBUG` because they assert on DEBUG-only recording behavior, so a
+release build compiles out 6 tests and runs a smaller set (9 tests in 5 suites):
 
 ```
 swift test -c release
@@ -27,9 +27,12 @@ xcodebuild test -project Examples/TimeStoreDemo/TimeStoreDemo.xcodeproj \
   -scheme TimeStoreDemo -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
-`OverlayInteractionTests` exercises the overlay through the simulator's real
-gesture arbitration. Run it the same way, scoped with
-`-only-testing:TimeStoreDemoUITests`.
+That runs both targets: `TodosFeatureTests` (4 swift-testing cases, one of which pins
+the demo's deliberately planted out-of-order-search bug in place) and
+`OverlayInteractionTests` (3 XCTest cases exercising the overlay through the
+simulator's real gesture arbitration). Scope to one with
+`-only-testing:TimeStoreDemoTests` or `-only-testing:TimeStoreDemoUITests`; CI runs
+them as two separate steps so a unit failure isn't reported as a UI failure.
 
 **Changes to the overlay's gesture handling (drag-to-reposition, the capsule tap vs.
 pan disambiguation, simultaneous-recognition delegate methods) must be covered by
@@ -61,21 +64,25 @@ swift package generate-documentation --target ComposableTimeStore
 ```
 
 This target is expected to build with zero warnings; CI treats any DocC warning
-as a failure.
+as a failure. The CI check reads DocC's own output (stdout) rather than the merged
+log, so a warning from compiling a dependency doesn't fail the docs job.
 
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs everything above on every push and pull request:
 package tests on iOS and macOS (both debug and release), the layering guard, the
-Examples UI tests, and the DocC build. It also runs a compatibility matrix against
-the TCA version floor declared in `Package.swift`, the latest tagged TCA release,
-and TCA's `main` branch. The `main` leg is intentionally non-blocking — it exists to
+Examples unit and UI tests, and the DocC build. It also runs a compatibility matrix
+against the TCA version floor, the latest tagged TCA release, and TCA's `main` branch.
+The floor leg derives the version from `Package.swift` rather than naming it, and
+asserts both that the substitution landed and that resolution actually produced that
+version — a hardcoded pattern that stopped matching would have left the leg resolving
+to latest and passing vacuously. The `main` leg is intentionally non-blocking — it exists to
 give early warning if `_$willModify()`, an underscore-prefixed TCA internal this
 package depends on for its observation-identity refresh, changes upstream before a
 tagged release does — but a failure there is still surfaced as an annotation and a
 step summary, not silently swallowed.
 
-Every test job in CI asserts the exact test count it expects (e.g. "14 tests in 6
+Every test job in CI asserts the exact test count it expects (e.g. "15 tests in 7
 suites"), not just a green exit status. That's deliberate: this package has
 previously shipped a broken overlay behind a suite that still reported success
 because the check in place never actually exercised the broken code path.
