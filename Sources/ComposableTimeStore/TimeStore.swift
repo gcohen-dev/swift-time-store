@@ -9,7 +9,7 @@ import TimeStoreCore
 /// back off the returned store — so the whole integration is:
 ///
 /// ```swift
-/// @State private var store = TimeTravelStore(initialState: AppFeature.State()) {
+/// @State private var store = TimeStore(initialState: AppFeature.State()) {
 ///   AppFeature()
 /// }
 /// // …
@@ -21,7 +21,7 @@ import TimeStoreCore
 /// have to live in the domain — TCA state can only change via an action), which
 /// is why the child view is still handed a `store.scope(state:action:)`.
 @MainActor
-public func TimeTravelStore<Base: Reducer>(
+public func TimeStore<Base: Reducer>(
   initialState: @autoclosure () -> Base.State,
   @ReducerBuilder<Base.State, Base.Action> reducer: () -> Base
 ) -> StoreOf<TimeTravelFeature<Base>> {
@@ -36,7 +36,7 @@ public func TimeTravelStore<Base: Reducer>(
 private nonisolated(unsafe) var timeTravelRecorderKey: UInt8 = 0
 
 extension Store {
-  /// The ``TimeTravelRecorder`` bound to a store created by ``TimeTravelStore``.
+  /// The ``TimeTravelRecorder`` bound to a store created by ``TimeStore``.
   ///
   /// Held as an associated object so the store's public generic surface stays
   /// unchanged and the recorder shares the store's lifetime. `package`-scoped:

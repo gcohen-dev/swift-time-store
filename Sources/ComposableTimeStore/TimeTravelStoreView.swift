@@ -5,7 +5,7 @@ import TimeStoreCore
 import TimeStoreUI
 
 extension View {
-  /// Installs the time-travel overlay for a store built by ``TimeTravelStore``.
+  /// Installs the time-travel overlay for a store built by ``TimeStore``.
   ///
   /// Reads the recorder bound to the store and wires scrubbing/resume to the
   /// store's `.timeTravel`/`.resumeLive` actions, so the caller supplies neither
@@ -24,8 +24,8 @@ extension View {
         reportIssue(
           """
           `.timeTravel(_:)` was given a store that wasn't created by \
-          `TimeTravelStore(initialState:reducer:)`, so there is no recorder to \
-          display. Build the store with `TimeTravelStore { … }`.
+          `TimeStore(initialState:reducer:)`, so there is no recorder to \
+          display. Build the store with `TimeStore { … }`.
           """
         )
       }
