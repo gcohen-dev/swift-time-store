@@ -33,6 +33,15 @@ struct MyApp: App {
 
 Press `t` in the simulator to show or hide the overlay.
 
+**On a fresh Xcode 26 project**, building your root store like this can fail
+with `error: circular reference` pointing at a `@Reducer` macro expansion.
+That's a Swift compiler / TCA interaction triggered by Xcode 26's new
+"Default Actor Isolation = MainActor" default for new targets — not a
+TimeStore bug, and not specific to this package. See
+[Troubleshooting](Sources/ComposableTimeStore/Documentation.docc/Troubleshooting.md)
+for the fix (one build setting) and why annotating individual reducers is
+not the way to work around it.
+
 ## Release builds
 
 Recording and the overlay are compiled out in release builds: the wrapper reducer becomes a pass-through and the overlay modifier returns its content unchanged. Public types and signatures are identical in every configuration, so your code compiles the same way — you just get no snapshots and no overlay in a release build. If you test in a release configuration and see nothing, that is why.

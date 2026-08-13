@@ -20,3 +20,6 @@ re-firing.
 
 ### Shipping
 - <doc:ReleaseBuilds>
+
+### Troubleshooting a build error
+- <doc:Troubleshooting>
