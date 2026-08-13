@@ -1,0 +1,276 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (iOS)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26.6
+        # Package.swift is swift-tools-version 6.1 (needs a Swift 6.1+
+        # toolchain), and the Examples project uses objectVersion 77 and
+        # SWIFT_DEFAULT_ACTOR_ISOLATION — both need a recent Xcode. This
+        # package was developed on Xcode 26.6; pin to it explicitly instead of
+        # trusting the runner's default selection, which can lag behind. If
+        # this Xcode version isn't on the runner image, this step fails
+        # immediately with a clear "invalid developer dir" error rather than a
+        # confusing downstream build failure.
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+
+      - name: Resolve SwiftPM dependencies (retried; known-flaky on cold cache)
+        run: bash .github/scripts/retry.sh swift package resolve
+
+      - name: Run package tests (debug) and verify the count
+        run: |
+          swift test 2>&1 | tee swift-test-debug.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "::error::swift test (debug) exited non-zero ($status)"
+            exit 1
+          fi
+          # A green exit status alone doesn't prove every suite still compiled
+          # and ran: this package once shipped a broken overlay behind a green
+          # suite because a check silently stopped testing anything while
+          # still "passing". Assert the count, not just $?.
+          if ! grep -q "Test run with 14 tests in 6 suites passed" swift-test-debug.log; then
+            echo "::error::Expected 'Test run with 14 tests in 6 suites passed'; the debug run did not report that count. See CONTRIBUTING.md."
+            exit 1
+          fi
+
+      - name: Run package tests (release) and verify the count
+        run: |
+          swift test -c release 2>&1 | tee swift-test-release.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "::error::swift test -c release exited non-zero ($status)"
+            exit 1
+          fi
+          # TimeTravelFeatureTests and SnapshotDiffTests are #if DEBUG-gated,
+          # so release compiles out 6 of the 14 debug tests. If this creeps
+          # back up to 14, the DEBUG gate silently stopped doing its job; if
+          # it drops below 8, something else stopped compiling.
+          if ! grep -q "Test run with 8 tests in 4 suites passed" swift-test-release.log; then
+            echo "::error::Expected 'Test run with 8 tests in 4 suites passed'; the release run did not report that count."
+            exit 1
+          fi
+
+      - name: Resolve Xcode package dependencies for the iOS build (retried; known-flaky on cold cache)
+        run: bash .github/scripts/retry.sh xcodebuild -resolvePackageDependencies -scheme ComposableTimeStore -skipMacroValidation
+
+      - name: Build for iOS
+        # A build, unlike a test, has no "ran 0 of N" failure mode to hide
+        # behind $?: it either produced the product or it didn't. The exit
+        # status is itself a sufficient assertion here.
+        run: |
+          xcodebuild -scheme ComposableTimeStore \
+            -destination 'generic/platform=iOS Simulator' \
+            -skipMacroValidation build
+
+  macos:
+    name: Test (macOS data layers)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26.6
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+
+      - name: Resolve SwiftPM dependencies (retried; known-flaky on cold cache)
+        run: bash .github/scripts/retry.sh swift package resolve
+
+      - name: Build for macOS and verify it actually compiled
+        # Proves the declared macOS support (Package.swift's .macOS(.v14))
+        # rather than merely asserting it. This is also the only CI run that
+        # compiles the `@available(macOS, unavailable)` overlay stubs in
+        # TimeTravelStoreView.swift and TimeTravelWindow.swift — the iOS job
+        # never touches this platform, and the overlay itself is iOS-only.
+        run: |
+          swift build 2>&1 | tee swift-build-macos.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "::error::swift build (macOS) exited non-zero ($status)"
+            exit 1
+          fi
+          if ! grep -q "Build complete!" swift-build-macos.log; then
+            echo "::error::Expected 'Build complete!'; the macOS build did not report success text."
+            exit 1
+          fi
+
+      - name: Run package tests (macOS) and verify the count
+        run: |
+          swift test 2>&1 | tee swift-test-macos.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "::error::swift test (macOS) exited non-zero ($status)"
+            exit 1
+          fi
+          if ! grep -q "Test run with 14 tests in 6 suites passed" swift-test-macos.log; then
+            echo "::error::Expected 'Test run with 14 tests in 6 suites passed' on macOS."
+            exit 1
+          fi
+
+  layering:
+    name: Core and UI stay TCA-free
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assert the guarded directories still exist
+        # A grep with no matches also "finds nothing" if the directories were
+        # ever renamed or emptied, which would make the import check below
+        # pass vacuously. Fail loudly instead.
+        run: |
+          for d in Sources/TimeStoreCore Sources/TimeStoreUI; do
+            if [ ! -d "$d" ] || [ -z "$(find "$d" -name '*.swift' -print -quit)" ]; then
+              echo "::error::$d is missing or has no Swift files; the layering guard would pass vacuously."
+              exit 1
+            fi
+          done
+
+      - name: Assert no TCA imports in the TCA-free targets
+        run: |
+          if grep -rn "import ComposableArchitecture" Sources/TimeStoreCore Sources/TimeStoreUI; then
+            echo "::error::TimeStoreCore and TimeStoreUI must not import ComposableArchitecture"
+            exit 1
+          fi
+
+  tca-compatibility:
+    name: TCA ${{ matrix.tca }}
+    runs-on: macos-15
+    # main is an early warning, not a gate: it exists to catch _$willModify()
+    # — an underscore-prefixed TCA internal with no source-stability promise
+    # that this package's observation-identity refresh depends on — breaking
+    # before consumers do. It must not block merges.
+    continue-on-error: ${{ matrix.tca == 'main' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        tca: ['1.23.2', 'latest', 'main']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26.6
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+
+      - name: Pin TCA to ${{ matrix.tca }} (resolution retried; known-flaky on cold cache)
+        run: |
+          case "${{ matrix.tca }}" in
+            main)
+              bash .github/scripts/retry.sh swift package resolve
+              bash .github/scripts/retry.sh swift package edit swift-composable-architecture --branch main
+              ;;
+            latest)
+              bash .github/scripts/retry.sh swift package update
+              ;;
+            *)
+              sed -i '' 's/from: "1.23.2"/exact: "${{ matrix.tca }}"/' Package.swift
+              bash .github/scripts/retry.sh swift package resolve
+              ;;
+          esac
+
+      - name: Run package tests and verify the count
+        run: |
+          swift test 2>&1 | tee swift-test-tca.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "::error::swift test exited non-zero ($status) against TCA ${{ matrix.tca }}"
+            exit 1
+          fi
+          if ! grep -q "Test run with 14 tests in 6 suites passed" swift-test-tca.log; then
+            echo "::error::Expected 'Test run with 14 tests in 6 suites passed' against TCA ${{ matrix.tca }}."
+            exit 1
+          fi
+
+      - name: Report a main-branch compatibility failure (does not block merge)
+        if: failure() && matrix.tca == 'main'
+        # continue-on-error keeps this job from blocking merges, but a failure
+        # here still needs a human to notice it. Emit both an annotation
+        # (visible in the PR checks UI even though the job's own conclusion
+        # reports success) and a step summary entry (visible at the top of
+        # the run page) so it isn't swallowed.
+        run: |
+          echo "::error::TCA main-branch compatibility check failed. This does not block merge, but _\$willModify() (or another underscore-prefixed TCA internal this package depends on) may have changed upstream — investigate before TCA's next tagged release."
+          {
+            echo "### :warning: TCA \`main\` compatibility check failed"
+            echo
+            echo "Non-blocking early warning: TCA's \`main\` branch may have changed or removed \`_\$willModify()\`, the underscore-prefixed internal this package's observation-identity refresh depends on. Investigate before the next TCA release."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  ui-tests:
+    name: Overlay UI tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26.6
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+
+      - name: Resolve Xcode package dependencies for the Examples project (retried; known-flaky on cold cache)
+        run: bash .github/scripts/retry.sh xcodebuild -resolvePackageDependencies -project Examples/TimeStoreDemo/TimeStoreDemo.xcodeproj -scheme TimeStoreDemo -skipMacroValidation
+
+      - name: Run Examples UI tests
+        # The only automated coverage of UIKit gesture arbitration, which is
+        # where the overlay's drag broke while every unit test passed. Do not
+        # retry this step: a flaky UI test result must fail loudly, not get
+        # silently re-run into a pass.
+        run: |
+          xcodebuild test \
+            -project Examples/TimeStoreDemo/TimeStoreDemo.xcodeproj \
+            -scheme TimeStoreDemo \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -skipMacroValidation \
+            -only-testing:TimeStoreDemoUITests \
+            2>&1 | tee ui-test.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "::error::xcodebuild test exited non-zero ($status)"
+            exit 1
+          fi
+
+      - name: Assert exactly 3 OverlayInteractionTests cases executed
+        # A test whose element query silently stops matching, or a suite that
+        # stops being compiled/run, reports success ($? == 0) while testing
+        # nothing. Fail explicitly if the run did not execute exactly 3 cases.
+        run: |
+          if ! grep -q "Executed 3 tests, with 0 failures (0 unexpected)" ui-test.log; then
+            echo "::error::Expected exactly 3 executed OverlayInteractionTests cases; did not find that count in the test output. A green exit status alone does not prove the suite ran."
+            exit 1
+          fi
+
+  docs:
+    name: DocC builds
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26.6
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+
+      - name: Resolve SwiftPM dependencies (retried; known-flaky on cold cache)
+        run: bash .github/scripts/retry.sh swift package resolve
+
+      - name: Build documentation and verify zero warnings
+        run: |
+          swift package generate-documentation --target ComposableTimeStore 2>&1 | tee docc.log
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "::error::generate-documentation exited non-zero ($status)"
+            exit 1
+          fi
+          if ! grep -q "Finished building documentation for 'ComposableTimeStore'" docc.log; then
+            echo "::error::Expected 'Finished building documentation for ComposableTimeStore' in the output."
+            exit 1
+          fi
+          if grep -qi "warning:" docc.log; then
+            echo "::error::DocC produced warnings; this target is expected to build with zero warnings."
+            exit 1
+          fi

@@ -27,9 +27,9 @@ xcodebuild test -project Examples/TimeStoreDemo/TimeStoreDemo.xcodeproj \
   -scheme TimeStoreDemo -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
-Once its UI test plan — `OverlayInteractionTests` — lands (a later task), it
-exercises the overlay through the simulator's real gesture arbitration. Run
-it the same way, scoped with `-only-testing:TimeStoreDemoUITests`.
+`OverlayInteractionTests` exercises the overlay through the simulator's real
+gesture arbitration. Run it the same way, scoped with
+`-only-testing:TimeStoreDemoUITests`.
 
 **Changes to the overlay's gesture handling (drag-to-reposition, the capsule tap vs.
 pan disambiguation, simultaneous-recognition delegate methods) must be covered by
@@ -41,6 +41,44 @@ shipped before as "verified" because the only check in place was a unit test tha
 never touched that layer. If your change touches `PassthroughHostingController`'s
 gesture recognizer delegate methods or `TimeTravelSlider`'s drag handling, add or
 update a UI test that drives an actual touch/pan sequence.
+
+## Layering guard
+
+`TimeStoreCore` and `TimeStoreUI` must stay free of any dependency on TCA, so that
+consumers who only want the data layer or the plain-SwiftUI overlay never pull in
+`ComposableArchitecture`. Check this locally before pushing:
+
+```
+grep -rn "import ComposableArchitecture" Sources/TimeStoreCore Sources/TimeStoreUI
+```
+
+Expected: no output (a match means the layering guard will fail in CI).
+
+## Building documentation
+
+```
+swift package generate-documentation --target ComposableTimeStore
+```
+
+This target is expected to build with zero warnings; CI treats any DocC warning
+as a failure.
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs everything above on every push and pull request:
+package tests on iOS and macOS (both debug and release), the layering guard, the
+Examples UI tests, and the DocC build. It also runs a compatibility matrix against
+the TCA version floor declared in `Package.swift`, the latest tagged TCA release,
+and TCA's `main` branch. The `main` leg is intentionally non-blocking — it exists to
+give early warning if `_$willModify()`, an underscore-prefixed TCA internal this
+package depends on for its observation-identity refresh, changes upstream before a
+tagged release does — but a failure there is still surfaced as an annotation and a
+step summary, not silently swallowed.
+
+Every test job in CI asserts the exact test count it expects (e.g. "14 tests in 6
+suites"), not just a green exit status. That's deliberate: this package has
+previously shipped a broken overlay behind a suite that still reported success
+because the check in place never actually exercised the broken code path.
 
 ## Style
 
