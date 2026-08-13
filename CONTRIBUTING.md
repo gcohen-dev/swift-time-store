@@ -6,9 +6,10 @@
 swift test
 ```
 
-This runs the full suite across `TimeStoreCoreTests`, `ComposableTimeStoreTests`, and
-`TimeTravelDemosTests`. Two suites are gated behind `#if DEBUG` because they assert on
-DEBUG-only recording behavior, so a release build runs a smaller, filtered set:
+This runs the full suite across `TimeStoreCoreTests` and `ComposableTimeStoreTests`
+(14 tests in 6 suites). Two suites are gated behind `#if DEBUG` because they assert on
+DEBUG-only recording behavior, so a release build runs a smaller, filtered set
+(8 tests in 4 suites):
 
 ```
 swift test -c release
@@ -16,10 +17,19 @@ swift test -c release
 
 ## Running the Examples UI tests
 
-Once `Examples/` (added in a later task) contains a runnable app target, its UI test
-plan — `OverlayInteractionTests` — exercises the overlay through the simulator's real
-gesture arbitration. Run it from Xcode (or `xcodebuild test`) against that scheme, the
-same way you would run any other UI test target.
+`Examples/TimeStoreDemo/TimeStoreDemo.xcodeproj` is a runnable app target that
+consumes this package by local path. It has a committed shared scheme,
+`TimeStoreDemo`, covering the app plus both its `TimeStoreDemoTests` (unit)
+and `TimeStoreDemoUITests` (UI) targets:
+
+```
+xcodebuild test -project Examples/TimeStoreDemo/TimeStoreDemo.xcodeproj \
+  -scheme TimeStoreDemo -destination 'platform=iOS Simulator,name=iPhone 17'
+```
+
+Once its UI test plan — `OverlayInteractionTests` — lands (a later task), it
+exercises the overlay through the simulator's real gesture arbitration. Run
+it the same way, scoped with `-only-testing:TimeStoreDemoUITests`.
 
 **Changes to the overlay's gesture handling (drag-to-reposition, the capsule tap vs.
 pan disambiguation, simultaneous-recognition delegate methods) must be covered by
