@@ -39,8 +39,10 @@ extension Store {
   /// The ``TimeTravelRecorder`` bound to a store created by ``TimeStore``.
   ///
   /// Held as an associated object so the store's public generic surface stays
-  /// unchanged and the recorder shares the store's lifetime. `package`-scoped:
-  /// visible to `TimeTravelUI` but not to consumers of the package.
+  /// unchanged and the recorder shares the store's lifetime. Read by
+  /// `.timeTravel(_ store:)` to recover the recorder bound to a store; kept
+  /// out of the public surface so it stays invisible to consumers of the
+  /// package.
   package var timeTravelRecorderBox: AnyObject? {
     get { objc_getAssociatedObject(self, &timeTravelRecorderKey) as AnyObject? }
     set { objc_setAssociatedObject(self, &timeTravelRecorderKey, newValue, .OBJC_ASSOCIATION_RETAIN) }
