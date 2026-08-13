@@ -2,7 +2,7 @@ import ComposableArchitecture
 import Foundation
 import Testing
 
-@testable import TimeTravelDemos
+@testable import TimeStoreDemo
 
 @MainActor
 @Suite struct TodosFeatureTests {

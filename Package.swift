@@ -8,7 +8,6 @@ let package = Package(
     .library(name: "TimeStoreCore", targets: ["TimeStoreCore"]),
     .library(name: "TimeStoreUI", targets: ["TimeStoreUI"]),
     .library(name: "ComposableTimeStore", targets: ["ComposableTimeStore"]),
-    .library(name: "TimeTravelDemos", targets: ["TimeTravelDemos"]),
   ],
   dependencies: [
     .package(
@@ -41,13 +40,6 @@ let package = Package(
         .process("Resources/PrivacyInfo.xcprivacy")
       ]
     ),
-    .target(
-      name: "TimeTravelDemos",
-      dependencies: [
-        "TimeStoreCore",
-        .product(name: "ComposableArchitecture", package: "swift-composable-architecture"),
-      ]
-    ),
     .testTarget(
       name: "TimeStoreCoreTests",
       dependencies: ["TimeStoreCore"]
@@ -55,10 +47,6 @@ let package = Package(
     .testTarget(
       name: "ComposableTimeStoreTests",
       dependencies: ["ComposableTimeStore"]
-    ),
-    .testTarget(
-      name: "TimeTravelDemosTests",
-      dependencies: ["TimeTravelDemos"]
     ),
   ],
   swiftLanguageModes: [.v6]
