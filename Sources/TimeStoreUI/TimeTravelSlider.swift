@@ -1,7 +1,7 @@
 #if canImport(UIKit)
 import SwiftUI
 import UIKit
-import TimeTravelCore
+import TimeStoreCore
 
 /// The time-travel overlay content: a capsule docked to the right edge that
 /// expands into a floating inspector card (scrubber + status + state diff).

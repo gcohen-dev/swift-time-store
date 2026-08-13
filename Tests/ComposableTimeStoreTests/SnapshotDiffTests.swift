@@ -1,7 +1,8 @@
 import ComposableArchitecture
 import Testing
+import TimeStoreCore
 
-@testable import TimeTravelCore
+@testable import ComposableTimeStore
 
 @MainActor
 @Suite struct SnapshotDiffTests {

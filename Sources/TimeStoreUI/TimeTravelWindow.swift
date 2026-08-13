@@ -1,7 +1,7 @@
 #if canImport(UIKit)
 import SwiftUI
 import UIKit
-import TimeTravelCore
+import TimeStoreCore
 
 /// A controller whose hosted content occupies only part of the screen, so the
 /// window can pass through touches that miss it.

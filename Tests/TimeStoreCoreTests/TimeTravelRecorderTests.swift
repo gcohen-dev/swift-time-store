@@ -1,5 +1,5 @@
 import Testing
-@testable import TimeTravelCore
+@testable import TimeStoreCore
 
 @MainActor
 @Suite struct TimeTravelRecorderTests {

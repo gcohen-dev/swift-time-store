@@ -1,7 +1,8 @@
 #if canImport(UIKit)
 import ComposableArchitecture
 import SwiftUI
-import TimeTravelCore
+import TimeStoreCore
+import TimeStoreUI
 
 extension View {
   /// Installs the time-travel overlay for a store built by ``TimeTravelStore``.

@@ -1,5 +1,5 @@
 import Testing
-@testable import TimeTravelCore
+@testable import TimeStoreCore
 
 @Test func packageBuilds() {
   #expect(Bool(true))

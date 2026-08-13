@@ -1,5 +1,5 @@
 import ComposableArchitecture
-import TimeTravelCore
+import TimeStoreCore
 
 // Deep observation-identity refresh so time-travel scrubbing updates nested /
 // pushed screens (not just the root). Each level bumps its own identity and

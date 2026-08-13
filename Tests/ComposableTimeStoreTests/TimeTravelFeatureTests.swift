@@ -1,6 +1,7 @@
 import ComposableArchitecture
 import Testing
-@testable import TimeTravelCore
+import TimeStoreCore
+@testable import ComposableTimeStore
 
 @Reducer struct Counter {
   @ObservableState struct State: Equatable { var count = 0 }

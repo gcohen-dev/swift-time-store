@@ -1,5 +1,6 @@
 import ComposableArchitecture
 import ObjectiveC
+import TimeStoreCore
 
 /// Builds a store wrapped with time-travel recording + scrubbing, creating and
 /// owning the ``TimeTravelRecorder`` internally so callers don't have to.

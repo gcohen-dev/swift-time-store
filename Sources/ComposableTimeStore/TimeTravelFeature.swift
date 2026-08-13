@@ -1,5 +1,6 @@
 import ComposableArchitecture
 import CustomDump
+import TimeStoreCore
 
 public struct TimeTravelFeature<Base: Reducer>: Reducer {
   public typealias State = Base.State
