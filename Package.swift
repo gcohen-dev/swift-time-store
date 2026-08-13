@@ -10,13 +10,18 @@ let package = Package(
     .library(name: "TimeTravelDemos", targets: ["TimeTravelDemos"]),
   ],
   dependencies: [
-    .package(path: "/Users/coheng/Projects/swift-composable-architecture")
+    .package(
+      url: "https://github.com/pointfreeco/swift-composable-architecture",
+      from: "1.23.2"
+    ),
+    .package(url: "https://github.com/pointfreeco/swift-custom-dump", from: "1.3.2"),
   ],
   targets: [
     .target(
       name: "TimeTravelCore",
       dependencies: [
-        .product(name: "ComposableArchitecture", package: "swift-composable-architecture")
+        .product(name: "ComposableArchitecture", package: "swift-composable-architecture"),
+        .product(name: "CustomDump", package: "swift-custom-dump"),
       ]
     ),
     .target(
