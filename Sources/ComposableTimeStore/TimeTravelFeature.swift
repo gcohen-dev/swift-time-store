@@ -2,7 +2,7 @@ import ComposableArchitecture
 import CustomDump
 import TimeStoreCore
 
-public struct TimeTravelFeature<Base: Reducer>: Reducer {
+public struct TimeTravelFeature<Base: TimeTravelBaseReducer>: Reducer {
   public typealias State = Base.State
   public typealias Action = TimeTravelAction<Base>
 

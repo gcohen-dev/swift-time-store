@@ -15,7 +15,7 @@ extension View {
   /// ContentView(store: store.scope(state: \.self, action: \.app))
   ///   .timeTravel(store)
   /// ```
-  public func timeTravel<Base: Reducer>(
+  public func timeTravel<Base: TimeTravelBaseReducer>(
     _ store: Store<Base.State, TimeTravelAction<Base>>
   ) -> some View {
     #if DEBUG
@@ -56,7 +56,7 @@ extension View {
       macOS, unavailable,
       message: "The time-travel overlay is iOS-only. Use TimeTravelRecorder and exportText() directly on macOS."
     )
-    public func timeTravel<Base: Reducer>(
+    public func timeTravel<Base: TimeTravelBaseReducer>(
       _ store: Store<Base.State, TimeTravelAction<Base>>
     ) -> some View {
       self

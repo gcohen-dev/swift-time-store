@@ -21,7 +21,7 @@ import TimeStoreCore
 /// have to live in the domain — TCA state can only change via an action), which
 /// is why the child view is still handed a `store.scope(state:action:)`.
 @MainActor
-public func TimeStore<Base: Reducer>(
+public func TimeStore<Base: TimeTravelBaseReducer>(
   initialState: @autoclosure () -> Base.State,
   @ReducerBuilder<Base.State, Base.Action> reducer: () -> Base
 ) -> StoreOf<TimeTravelFeature<Base>> {
