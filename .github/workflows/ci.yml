@@ -90,11 +90,17 @@ jobs:
         run: bash .github/scripts/retry.sh swift package resolve
 
       - name: Build for macOS and verify it actually compiled
-        # Proves the declared macOS support (Package.swift's .macOS(.v14))
-        # rather than merely asserting it. This is also the only CI run that
-        # compiles the `@available(macOS, unavailable)` overlay stubs in
-        # TimeTravelStoreView.swift and TimeTravelWindow.swift — the iOS job
-        # never touches this platform, and the overlay itself is iOS-only.
+        # This job exists because Package.swift declares .macOS(.v14): a
+        # platform claim with no job building for it is an untested
+        # assertion. The bare `swift test` in the `test` job and each
+        # `tca-compatibility` leg also builds for the host toolchain
+        # (arm64-apple-macosx) and so also compiles the
+        # `@available(macOS, unavailable)` overlay stubs in
+        # TimeTravelStoreView.swift and TimeTravelWindow.swift — this job
+        # isn't their only coverage. Its distinct value is being an explicit,
+        # named signal for the declared macOS platform, so a macOS regression
+        # shows up here in the Actions UI rather than as a confusing failure
+        # buried inside an ostensibly "iOS" job.
         run: |
           swift build 2>&1 | tee swift-build-macos.log
           status=${PIPESTATUS[0]}
