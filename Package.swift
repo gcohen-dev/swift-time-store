@@ -16,6 +16,7 @@ let package = Package(
       from: "1.23.2"
     ),
     .package(url: "https://github.com/pointfreeco/swift-custom-dump", from: "1.3.2"),
+    .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.0.0"),
   ],
   targets: [
     .target(
@@ -35,6 +36,9 @@ let package = Package(
         "TimeStoreUI",
         .product(name: "ComposableArchitecture", package: "swift-composable-architecture"),
         .product(name: "CustomDump", package: "swift-custom-dump"),
+      ],
+      resources: [
+        .process("Resources/PrivacyInfo.xcprivacy")
       ]
     ),
     .target(

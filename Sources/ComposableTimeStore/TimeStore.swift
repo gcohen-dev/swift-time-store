@@ -3,7 +3,7 @@ import ObjectiveC
 import TimeStoreCore
 
 /// Builds a store wrapped with time-travel recording + scrubbing, creating and
-/// owning the ``TimeTravelRecorder`` internally so callers don't have to.
+/// owning the `TimeTravelRecorder` internally so callers don't have to.
 ///
 /// Pair it with the `.timeTravel(_:)` view modifier, which reads that recorder
 /// back off the returned store — so the whole integration is:
