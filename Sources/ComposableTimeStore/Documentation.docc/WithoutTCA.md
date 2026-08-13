@@ -1,6 +1,6 @@
 # Using It Without TCA
 
-`ComposableTimeStore` — the ``TimeStore(initialState:reducer:)`` factory, the
+`ComposableTimeStore` — the ``TimeStore(initialState:maxCount:reducer:)`` factory, the
 wrapper reducer, and the store-based `.timeTravel(_:)` overlay — is built on
 top of two lower-level, TCA-independent products: `TimeStoreCore` and
 `TimeStoreUI`. If your app isn't built on TCA, or you want the recorder and
@@ -11,6 +11,20 @@ overlay without the reducer wrapper, you can drive them directly.
 > a snapshot after every action) and automatic restore (assign old state back
 > through a reducer) are both inherently reducer-based — without a reducer in
 > the loop, you're responsible for both halves yourself, as described below.
+
+> Warning: **On this path, nothing is compiled out in release builds.**
+> `TimeStoreCore` contains no `#if DEBUG` whatsoever: `TimeTravelRecorder`,
+> `record(label:state:)`, `diff(at:)` and `exportText()` are public and fully
+> functional in every configuration. The `#if DEBUG` guarantee described in
+> <doc:ReleaseBuilds> covers `ComposableTimeStore` — the wrapper reducer that
+> records automatically and the overlay that installs itself — because those
+> are things the package does on your behalf and can therefore choose not to
+> do. A `record()` call you wrote is a call you made, and it records in
+> whatever configuration it runs in. If you don't want a release build
+> retaining full copies of your app state, `#if DEBUG` your own recorder and
+> your own `record()` calls. (The overlay *window* is still gated: the
+> installer body in `TimeStoreUI` is `#if DEBUG`, so no overlay appears in a
+> release build even here. It's the recording that isn't.)
 
 ## Recording
 

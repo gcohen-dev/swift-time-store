@@ -24,7 +24,7 @@ extension View {
         reportIssue(
           """
           `.timeTravel(_:)` was given a store that wasn't created by \
-          `TimeStore(initialState:reducer:)`, so there is no recorder to \
+          `TimeStore(initialState:maxCount:reducer:)`, so there is no recorder to \
           display. Build the store with `TimeStore { … }`.
           """
         )

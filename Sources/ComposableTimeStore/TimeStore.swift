@@ -33,7 +33,9 @@ import TimeStoreCore
 ///
 /// If you need to reach the recorder itself — to call `exportText()` or
 /// `diff(at:)` from your own code — build the pieces yourself instead of using
-/// this factory; see <doc:WithoutTCA> for that construction.
+/// this factory: ``TimeTravelFeature``'s `init(recorder:base:)` takes a recorder
+/// you own, which you can hand to a plain `Store`. See <doc:HowItWorks> for that
+/// construction.
 @MainActor
 public func TimeStore<Base: TimeTravelBaseReducer>(
   initialState: @autoclosure () -> Base.State,

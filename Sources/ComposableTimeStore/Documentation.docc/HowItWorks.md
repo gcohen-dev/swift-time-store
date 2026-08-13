@@ -49,6 +49,74 @@ Once that many are recorded, the oldest are dropped from the front. Each
 so it stays a stable identifier for a step even as older snapshots are
 trimmed and the array's own positions shift.
 
+Pass a different bound to ``TimeStore(initialState:maxCount:reducer:)`` if a
+thousand full copies of your root state is more memory than you want a debug
+build holding:
+
+```swift
+@State private var store: StoreOf<TimeTravelFeature<AppFeature>> =
+  TimeStore(initialState: AppFeature.State(), maxCount: 200) { AppFeature() }
+```
+
+## Owning the recorder yourself
+
+``TimeStore(initialState:maxCount:reducer:)`` creates the `TimeTravelRecorder`
+internally and keeps it private, which is the point — it's one call and there's
+no second object to thread through your app. The cost is that you can't reach
+the recorder, so `exportText()` and `diff(at:)` aren't callable on that path.
+
+If you want them, build the two pieces yourself. ``TimeTravelFeature``'s
+`init(recorder:base:)` is public and takes the recorder, so you can hold one
+and hand it to a plain TCA `Store`:
+
+```swift
+import ComposableArchitecture
+import ComposableTimeStore
+import TimeStoreCore
+
+@MainActor
+final class AppModel {
+  let recorder = TimeTravelRecorder<AppFeature.State>()
+  let store: StoreOf<TimeTravelFeature<AppFeature>>
+
+  init() {
+    let recorder = self.recorder
+    self.store = Store(initialState: AppFeature.State()) {
+      TimeTravelFeature(recorder: recorder) { AppFeature() }
+    }
+  }
+
+  /// Now reachable, because you hold the recorder.
+  func sessionReport() -> String { recorder.exportText() }
+  func diff(at index: Int) -> SnapshotDiff? { recorder.diff(at: index) }
+}
+```
+
+Install the overlay with the recorder-based overload from `TimeStoreUI` rather
+than `.timeTravel(store)` — the store-based one looks the recorder up on the
+store, and it isn't there when you built the store yourself:
+
+```swift
+ContentView(store: model.store.scope(state: \.self, action: \.app))
+  .timeTravel(
+    recorder: model.recorder,
+    onScrub: { model.store.send(.timeTravel(to: $0)) },
+    onResumeLive: { model.store.send(.resumeLive) }
+  )
+```
+
+This is the supported way to get at the recorder. There is deliberately no
+public recorder accessor on `Store`: adding one would widen the API surface of
+a type this package doesn't own, to serve a case that already has an answer.
+
+Everything else on this page still applies — this construction is the same
+reducer, so recording, freezing, and the observation-identity refresh behave
+identically, and the whole thing is still gated to `DEBUG` builds because the
+gate lives inside ``TimeTravelFeature``. Note though that the recorder you hold
+is *yours*, so — exactly as in <doc:WithoutTCA> — any `record()`,
+`exportText()`, or `diff(at:)` you call on it directly runs in every
+configuration.
+
 ## Observation identity: why `_$willModify()` matters
 
 This is the part that isn't obvious from reading the restore code, and the
