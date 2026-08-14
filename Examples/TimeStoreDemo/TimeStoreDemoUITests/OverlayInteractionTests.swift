@@ -23,7 +23,27 @@ final class OverlayInteractionTests: XCTestCase {
     let end = start.withOffset(CGVector(dx: 0, dy: -180))
     start.press(forDuration: 0.05, thenDragTo: end)
 
-    let endY = capsule.frame.midY
+    // Poll for the moved position rather than reading it once. `press(...)`
+    // returns once the touch sequence has been delivered, which is not the
+    // instant the resulting constraint change is laid out and published to the
+    // accessibility snapshot that `frame` reads. Locally the two are
+    // indistinguishable; on a contended CI runner they are not — the first
+    // observed failure had these three cases taking 139s, 105s and 29s against
+    // 7s, 12s and 6s locally, alongside a "(ipc/mig) server died" error, and a
+    // single immediate read there reports the pre-drag position for a drag that
+    // did work.
+    //
+    // This removes a timing assumption without weakening the assertion: the
+    // threshold is unchanged, and if the pan never begins every sample equals
+    // the start position, so a genuinely broken drag still fails — it just
+    // takes up to `timeout` to say so.
+    let deadline = Date().addingTimeInterval(10)
+    var endY = capsule.frame.midY
+    while endY >= startY - 50, Date() < deadline {
+      Thread.sleep(forTimeInterval: 0.2)
+      endY = capsule.frame.midY
+    }
+
     XCTAssertLessThan(endY, startY - 50, "capsule did not move upward; it moved from \(startY) to \(endY)")
   }
 
