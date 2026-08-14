@@ -379,12 +379,25 @@ jobs:
         # where the overlay's drag broke while every unit test passed. Do not
         # retry this step: a flaky UI test result must fail loudly, not get
         # silently re-run into a pass.
+        #
+        # -parallel-testing-enabled NO: xcodebuild test spins up simulator
+        # clones of the named destination to distribute a UI test bundle
+        # across, even for a 3-test suite with nothing to gain from it. A
+        # clone that fails to launch the app (seen in this project's first
+        # CI run as "Failed to launch app with identifier:
+        # ...TimeStoreDemoUITests.xctrunner" on one clone, while tests still
+        # ran on another) is one more nondeterministic axis in a job whose
+        # whole purpose is catching real gesture-arbitration regressions, not
+        # tolerating simulator-clone flakiness. Forcing single execution
+        # removes that axis outright instead of hoping it stays benign.
         run: |
           xcodebuild test \
             -project Examples/TimeStoreDemo/TimeStoreDemo.xcodeproj \
             -scheme TimeStoreDemo \
             -destination 'platform=iOS Simulator,name=iPhone 17' \
             -skipMacroValidation \
+            -parallel-testing-enabled NO \
+            -resultBundlePath ui-test.xcresult \
             -only-testing:TimeStoreDemoUITests \
             2>&1 | tee ui-test.log
           status=${PIPESTATUS[0]}
@@ -413,6 +426,34 @@ jobs:
             echo "::error::Expected a '** TEST SUCCEEDED **' marker in the test output; did not find one."
             exit 1
           fi
+
+      - name: Report why the UI tests failed
+        if: failure()
+        # The first UI failure on this runner reported only "Test case
+        # '...testCapsuleIsDraggableVertically()' failed (139.410 seconds)" —
+        # no reason. Locally the same failure also prints the assertion message
+        # ("XCTAssertLessThan failed: ... capsule did not move upward"), but
+        # that line did not appear in the CI log, so the log alone cannot say
+        # whether a case failed its assertion, timed out, or died with the
+        # simulator. The result bundle has the failure text either way; print
+        # it rather than re-running the job to guess.
+        run: |
+          if [ ! -d ui-test.xcresult ]; then
+            echo "No result bundle at ui-test.xcresult (the run likely failed before testing started)."
+            exit 0
+          fi
+          echo "=== test failure summaries ==="
+          xcrun xcresulttool get test-results summary --path ui-test.xcresult || true
+          echo "=== per-test detail ==="
+          xcrun xcresulttool get test-results tests --path ui-test.xcresult || true
+
+      - name: Upload the UI test result bundle
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-xcresult
+          path: ui-test.xcresult
+          retention-days: 7
 
   docs:
     name: DocC builds
