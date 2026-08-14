@@ -406,26 +406,70 @@ jobs:
             exit 1
           fi
 
-      - name: Assert exactly 3 OverlayInteractionTests cases executed
+      - name: Assert exactly 3 OverlayInteractionTests cases passed
         # A test whose element query silently stops matching, or a suite that
         # stops being compiled/run, reports success ($? == 0) while testing
-        # nothing. Fail explicitly if the run did not execute exactly 3 cases.
+        # nothing. Fail explicitly unless exactly 3 cases ran and passed.
         #
-        # Xcode 26's xcodebuild test reporter no longer prints the legacy
-        # "Executed N tests..." summary line, so that string can never appear
-        # here even on a fully passing run — count the per-case "passed"
-        # lines instead, and also require the terminal "TEST SUCCEEDED"
-        # marker.
+        # Read the structured result bundle rather than grepping xcodebuild's
+        # console output, which is not a stable interface. This check has now
+        # broken twice on reporter formatting alone, both times while the
+        # tests themselves were fine: first on Xcode 26 dropping the legacy
+        # "Executed N tests..." summary line, then on
+        # -parallel-testing-enabled NO switching the per-case lines from
+        # "Test case 'Suite.name()' passed on 'Clone 1 of ...'" to
+        # "Test Case '-[Bundle.Suite name]' passed". A guard that cries wolf
+        # on cosmetic changes trains you to ignore it, which defeats its
+        # purpose. The bundle is queryable and reports the result per case.
         run: |
-          count=$(grep -cE "Test case 'OverlayInteractionTests\.[a-zA-Z]+\(\)' passed" ui-test.log)
-          if [ "$count" -ne 3 ]; then
-            echo "::error::Expected 3 passed OverlayInteractionTests cases, found ${count}. A green exit status alone does not prove the suite ran."
-            exit 1
-          fi
-          if ! grep -q "\*\* TEST SUCCEEDED \*\*" ui-test.log; then
-            echo "::error::Expected a '** TEST SUCCEEDED **' marker in the test output; did not find one."
-            exit 1
-          fi
+          python3 - <<'PY'
+          import json, subprocess, sys
+
+          def fail(message):
+              print(f"::error::{message}")
+              sys.exit(1)
+
+          out = subprocess.run(
+              ["xcrun", "xcresulttool", "get", "test-results", "tests",
+               "--path", "ui-test.xcresult"],
+              capture_output=True, text=True,
+          )
+          if out.returncode != 0:
+              fail(f"Could not read ui-test.xcresult: {out.stderr.strip()}")
+
+          def walk(nodes):
+              for node in nodes:
+                  yield node
+                  yield from walk(node.get("children", []))
+
+          roots = json.loads(out.stdout).get("testNodes", [])
+          plans = [n for n in roots if n.get("nodeType") == "Test Plan"]
+          if not plans or any(p.get("result") != "Passed" for p in plans):
+              results = ", ".join(f"{p.get('name')}={p.get('result')}" for p in plans)
+              fail(f"The test plan did not pass overall: {results or 'no Test Plan node found'}")
+
+          suites = [n for n in walk(roots)
+                    if n.get("nodeType") == "Test Suite"
+                    and n.get("name") == "OverlayInteractionTests"]
+          if len(suites) != 1:
+              fail(f"Expected exactly 1 OverlayInteractionTests suite in the result "
+                   f"bundle, found {len(suites)}. A green exit status alone does not "
+                   f"prove the suite ran.")
+
+          cases = [n for n in walk(suites[0].get("children", []))
+                   if n.get("nodeType") == "Test Case"]
+          if len(cases) != 3:
+              names = ", ".join(sorted(c.get("name", "?") for c in cases)) or "none"
+              fail(f"Expected 3 OverlayInteractionTests cases, found {len(cases)}: {names}")
+
+          not_passed = [c for c in cases if c.get("result") != "Passed"]
+          if not_passed:
+              detail = "; ".join(f"{c.get('name')}={c.get('result')}" for c in not_passed)
+              fail(f"OverlayInteractionTests cases did not pass: {detail}")
+
+          for case in sorted(cases, key=lambda c: c.get("name", "")):
+              print(f"  {case.get('name')}: {case.get('result')}")
+          PY
 
       - name: Report why the UI tests failed
         if: failure()
