@@ -173,8 +173,62 @@ jobs:
         run: |
           case "${{ matrix.tca }}" in
             main)
+              # `swift package edit <pkg> --branch main` puts the dependency
+              # into editable mode by creating a *local* branch of that name
+              # in its checkout. TCA's own repository already has a branch
+              # named `main`, so that step fails deterministically here every
+              # time, before a single line of this leg's early-warning
+              # coverage of _$willModify() ever compiles. Rewrite the
+              # manifest's dependency requirement to a branch requirement and
+              # resolve normally instead, the same way the `floor` case below
+              # rewrites it to an exact requirement.
+              #
+              # Derive the current floor from Package.swift with the exact
+              # same logic the `floor` case uses, rather than hardcoding the
+              # version here — a second hardcoded copy would silently rot the
+              # moment the floor moves.
+              floor=$(awk '
+                /url:.*swift-composable-architecture/ { found = 1 }
+                found && match($0, /from: "[^"]+"/) {
+                  print substr($0, RSTART + 7, RLENGTH - 8); exit
+                }
+                found && /^[[:space:]]*\)/ { exit }
+              ' Package.swift)
+              if [ -z "$floor" ]; then
+                echo "::error::Could not derive the TCA version floor from Package.swift. If the dependency's formatting changed, update this step."
+                exit 1
+              fi
+              echo "Derived TCA floor from Package.swift: $floor"
+
+              sed -i '' "s/from: \"$floor\"/branch: \"main\"/" Package.swift
+              if ! grep -q 'branch: "main"' Package.swift; then
+                echo "::error::Failed to switch TCA to a branch requirement; Package.swift was not modified."
+                exit 1
+              fi
+
               bash .github/scripts/retry.sh swift package resolve
-              bash .github/scripts/retry.sh swift package edit swift-composable-architecture --branch main
+
+              # A leg meant to track TCA's main branch that quietly resolved
+              # to a tagged version instead would keep passing while testing
+              # nothing it claims to: the exact silent-degradation failure
+              # mode the `floor` case's assertions below exist to prevent for
+              # the version case. Assert the resolved pin actually carries a
+              # `branch` field (and not a `version` field) rather than just
+              # trusting that the manifest edit took effect.
+              pin=$(awk '
+                /"identity" *: *"swift-composable-architecture"/ { found = 1 }
+                found { print }
+                found && /^ *}/ { exit }
+              ' Package.resolved)
+              if ! echo "$pin" | grep -q '"branch" *: *"main"'; then
+                echo "::error::Expected TCA to resolve to a branch pin (\"branch\": \"main\") in Package.resolved, but it did not. This leg exists to test TCA's main branch, not a tagged release."
+                exit 1
+              fi
+              if echo "$pin" | grep -q '"version"'; then
+                echo "::error::TCA resolved with a \"version\" field even though Package.swift requests its main branch; this leg would silently be testing a tagged release instead of main."
+                exit 1
+              fi
+              echo "TCA resolved to the main branch (no version pin): $pin"
               ;;
             latest)
               bash .github/scripts/retry.sh swift package update
