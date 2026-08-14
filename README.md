@@ -1,5 +1,10 @@
 # TimeStore
 
+[![CI](https://github.com/gcohen-dev/swift-time-store/actions/workflows/ci.yml/badge.svg)](https://github.com/gcohen-dev/swift-time-store/actions/workflows/ci.yml)
+[![Swift](https://img.shields.io/badge/Swift-6.1%2B-fa7343.svg?logo=swift&logoColor=white)](https://swift.org)
+[![Platforms](https://img.shields.io/badge/Platforms-iOS%20%7C%20macOS-1a7fd6.svg?logo=apple&logoColor=white)](#platforms)
+[![License](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
+
 Time-travel debugging for [Composable Architecture](https://github.com/pointfreeco/swift-composable-architecture) apps. Scrub backward and forward through your app's recorded state, inspect the diff between any two steps, and export a session report.
 
 ## Installation
