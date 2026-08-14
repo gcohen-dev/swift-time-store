@@ -9,7 +9,7 @@ Add the package to your `Package.swift` (or via Xcode's "Add Package
 Dependency"):
 
 ```swift
-.package(url: "https://github.com/<owner>/swift-time-store", from: "0.1.0")
+.package(url: "https://github.com/gcohen-dev/swift-time-store", from: "0.1.0")
 ```
 
 Then add `ComposableTimeStore` as a dependency of your app target. If you don't

@@ -5,7 +5,7 @@ Time-travel debugging for [Composable Architecture](https://github.com/pointfree
 ## Installation
 
 ```swift
-.package(url: "https://github.com/<owner>/swift-time-store", from: "0.1.0")
+.package(url: "https://github.com/gcohen-dev/swift-time-store", from: "0.1.0")
 ```
 
 Then add `ComposableTimeStore` to your target.
