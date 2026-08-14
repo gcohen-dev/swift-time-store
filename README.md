@@ -5,6 +5,17 @@
 [![Platforms](https://img.shields.io/badge/Platforms-iOS%20%7C%20macOS-1a7fd6.svg?logo=apple&logoColor=white)](#platforms)
 [![License](https://img.shields.io/badge/License-MIT-lightgrey.svg)](LICENSE)
 
+**Have you ever wanted to control time?**
+
+Time has been mocking us for our entire careers. It runs in one direction, keeps no
+receipts, and by the moment you notice something is wrong the state that caused it is
+already gone — overwritten by whatever replaced it. You saw the bug. You cannot prove
+it. You certainly cannot reproduce it.
+
+TimeStore makes time negotiable. Every action your app dispatches leaves a snapshot
+behind, so you can go back and stand inside the exact moment before things broke — not
+a log of it, not a screenshot of it, but the app itself, in that state, again.
+
 Time-travel debugging for [Composable Architecture](https://github.com/pointfreeco/swift-composable-architecture) apps. Scrub backward and forward through your app's recorded state, inspect the diff between any two steps, and export a session report.
 
 ## Installation
