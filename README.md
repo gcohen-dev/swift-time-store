@@ -18,6 +18,12 @@ a log of it, not a screenshot of it, but the app itself, in that state, again.
 
 Time-travel debugging for [Composable Architecture](https://github.com/pointfreeco/swift-composable-architecture) apps. Scrub backward and forward through your app's recorded state, inspect the diff between any two steps, and export a session report.
 
+## Demo
+
+<video src="https://github.com/user-attachments/assets/53e265d2-3c16-42d7-89be-a700373dcd33" controls width="100%"></video>
+
+▶︎ [Watch the demo](https://github.com/user-attachments/assets/53e265d2-3c16-42d7-89be-a700373dcd33) — the player above renders on GitHub; elsewhere, use this link.
+
 ## Installation
 
 ```swift
